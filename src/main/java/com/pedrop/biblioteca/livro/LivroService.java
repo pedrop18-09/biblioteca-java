@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.pedrop.biblioteca.errors.RecursoNaoEncontradoException;
 import com.pedrop.biblioteca.errors.RegraDeNegocioException;
 import com.pedrop.biblioteca.exemplar.ExemplarRepository;
+import com.pedrop.biblioteca.usuario.Usuario;
 
 @Service
 @Transactional(readOnly = true)
@@ -36,13 +37,16 @@ public class LivroService {
         Livro salvo = repository.save(livro);
         return LivroResponse.de(salvo);
     }
+
     public LivroResponse buscarPorId(Long id){
         Livro livro = buscarEntidade(id);
         return LivroResponse.de(livro);
     }
+
     public List<LivroResponse> listar(){
         return repository.findAll().stream().map(LivroResponse::de).toList();
     }
+
     @Transactional
     public LivroResponse atualizar(Long id, LivroRequest dados){
         Livro livro = buscarEntidade(id);
@@ -55,10 +59,10 @@ public class LivroService {
         livro.setIsbn(dados.isbn());
         livro.setAnoPublicacao(dados.anoPublicacao());
         livro.setCategoria(dados.categoria());
-
-        Livro livroAlterado = repository.save(livro);
-        return LivroResponse.de(livroAlterado);
+        
+        return LivroResponse.de(livro);
     }
+
     @Transactional
     public void deletar(Long id){
         buscarEntidade(id);
@@ -69,7 +73,9 @@ public class LivroService {
 
         repository.deleteById(id);
     }
+
     private Livro buscarEntidade(Long id){
         return repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Livro não encontrado"));
     }
+    
 }
