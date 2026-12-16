@@ -7,14 +7,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.pedrop.biblioteca.errors.RecursoNaoEncontradoException;
 import com.pedrop.biblioteca.errors.RegraDeNegocioException;
+import com.pedrop.biblioteca.exemplar.ExemplarRepository;
 
 @Service
 @Transactional(readOnly = true)
 public class LivroService {
     private final LivroRepository repository;
+    private final ExemplarRepository exemplarRepository;
 
-    LivroService(LivroRepository repository){
+    LivroService(LivroRepository repository, ExemplarRepository exemplarRepository){
         this.repository =  repository;
+        this.exemplarRepository = exemplarRepository;
     }
 
     @Transactional
@@ -59,6 +62,11 @@ public class LivroService {
     @Transactional
     public void deletar(Long id){
         buscarEntidade(id);
+        
+        if(exemplarRepository.existsByLivroId(id)){
+            throw new RegraDeNegocioException("Não é possível remover um livro que possui exemplares");
+        }
+
         repository.deleteById(id);
     }
     private Livro buscarEntidade(Long id){
