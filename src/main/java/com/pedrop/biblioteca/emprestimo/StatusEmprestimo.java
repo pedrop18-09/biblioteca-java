@@ -1,5 +1,5 @@
 package com.pedrop.biblioteca.emprestimo;
 
 public enum StatusEmprestimo {
-    ATIVO, DEVOLVIDO
+    ATIVO, ATRASADO, DEVOLVIDO
 }

@@ -42,4 +42,9 @@ public class EmprestimoController {
     public EmprestimoResponse devolver(@PathVariable Long id){
         return service.devolver(id);
     }
+
+    @GetMapping("/atrasados")
+    public List<EmprestimoResponse> listarAtrasados(){
+        return service.listarAtrasados();
+    }
 }

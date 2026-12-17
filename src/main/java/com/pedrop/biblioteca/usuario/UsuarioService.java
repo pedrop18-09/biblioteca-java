@@ -66,7 +66,7 @@ public class UsuarioService {
     public void desativar(Long id){
         Usuario usuario = buscarEntidade(id);
 
-        if(emprestimoRepository.countByUsuarioIdAndStatus(id, StatusEmprestimo.ATIVO) > 0){
+        if(emprestimoRepository.countByUsuarioIdAndStatusNot(id, StatusEmprestimo.DEVOLVIDO) > 0){
             throw new RegraDeNegocioException("Este usuário não pode ser desativado, pois possui empréstimos");
         }
         usuario.setAtivo(false);

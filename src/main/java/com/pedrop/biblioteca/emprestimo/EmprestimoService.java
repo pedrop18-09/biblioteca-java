@@ -46,7 +46,7 @@ public class EmprestimoService {
             throw new RegraDeNegocioException("Não se pode fazer empréstimo com um exemplar sendo usado");
         }
 
-        if(emprestimoRepository.countByUsuarioIdAndStatus(dados.usuarioId(), StatusEmprestimo.ATIVO) >= LIMITE_EMPRESTIMOS){
+        if(emprestimoRepository.countByUsuarioIdAndStatusNot(dados.usuarioId(), StatusEmprestimo.DEVOLVIDO) >= LIMITE_EMPRESTIMOS){
             throw new RegraDeNegocioException("Você não pode fazer outro empréstimo, pois o limite é 3");
         }
 
@@ -92,5 +92,18 @@ public class EmprestimoService {
         }
         emprestimo.getExemplar().setStatus(StatusExemplar.DISPONIVEL);
         return EmprestimoResponse.de(emprestimo);
+    }
+
+    @Transactional
+    public int marcarAtrasados(){
+        List<Emprestimo> atrasados = emprestimoRepository.findByStatusAndDataPrevistaDevolucaoBefore(StatusEmprestimo.ATIVO, LocalDate.now());
+        for (Emprestimo emprestimo : atrasados) {
+            emprestimo.setStatus(StatusEmprestimo.ATRASADO);
+        }
+        return atrasados.size();
+    }
+
+    public List<EmprestimoResponse> listarAtrasados(){
+        return emprestimoRepository.findByStatus(StatusEmprestimo.ATRASADO).stream().map(EmprestimoResponse::de).toList();
     }
 }
