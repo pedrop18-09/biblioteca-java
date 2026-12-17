@@ -5,23 +5,26 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.pedrop.biblioteca.emprestimo.EmprestimoRepository;
 import com.pedrop.biblioteca.errors.RecursoNaoEncontradoException;
 import com.pedrop.biblioteca.errors.RegraDeNegocioException;
+import com.pedrop.biblioteca.emprestimo.StatusEmprestimo;
 
 @Service
 @Transactional(readOnly = true)
 public class UsuarioService {
-    private final UsuarioRepository repository;
-
-    UsuarioService(UsuarioRepository repository){
-        this.repository = repository;
+    private final UsuarioRepository usuarioRepository;
+    private final EmprestimoRepository emprestimoRepository;
+    UsuarioService(UsuarioRepository usuarioRepository, EmprestimoRepository emprestimoRepository){
+        this.usuarioRepository = usuarioRepository;
+        this.emprestimoRepository = emprestimoRepository;
     }
 
     @Transactional
     public UsuarioResponse criar(UsuarioRequest dados){
         String email = dados.email().trim().toLowerCase();
 
-        if(repository.existsByEmail(email)){
+        if(usuarioRepository.existsByEmail(email)){
             throw new RegraDeNegocioException("E-mail já cadastrado");
         }
 
@@ -30,7 +33,7 @@ public class UsuarioService {
         usuario.setEmail(email);
         usuario.setTipo(dados.tipo());
 
-        Usuario salvo = repository.save(usuario);
+        Usuario salvo = usuarioRepository.save(usuario);
         return UsuarioResponse.de(salvo);
     }
 
@@ -39,7 +42,7 @@ public class UsuarioService {
         Usuario usuario = buscarEntidade(id);
         String email = dados.email().trim().toLowerCase();
 
-        if(repository.existsByEmailAndIdNot(email, id)){
+        if(usuarioRepository.existsByEmailAndIdNot(email, id)){
             throw new RegraDeNegocioException("E-mail já cadastrado");
         }
 
@@ -51,7 +54,7 @@ public class UsuarioService {
     }
 
     public List<UsuarioResponse> listar(){
-        return repository.findAll().stream().map(UsuarioResponse::de).toList();
+        return usuarioRepository.findAll().stream().map(UsuarioResponse::de).toList();
     }
 
     public UsuarioResponse buscarPorId(Long id){
@@ -63,10 +66,17 @@ public class UsuarioService {
     public void desativar(Long id){
         Usuario usuario = buscarEntidade(id);
 
+        if(emprestimoRepository.countByUsuarioIdAndStatus(id, StatusEmprestimo.ATIVO) > 0){
+            throw new RegraDeNegocioException("Este usuário não pode ser desativado, pois possui empréstimos");
+        }
         usuario.setAtivo(false);
     }
 
+    public void ativar(Long id){
+        Usuario usuario = buscarEntidade(id);
+        usuario.setAtivo(true);
+    }
     private Usuario buscarEntidade(Long id){
-        return repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
+        return usuarioRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
     }
 }

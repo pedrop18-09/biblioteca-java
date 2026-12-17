@@ -1,0 +1,72 @@
+package com.pedrop.biblioteca.emprestimo;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.pedrop.biblioteca.errors.RecursoNaoEncontradoException;
+import com.pedrop.biblioteca.errors.RegraDeNegocioException;
+import com.pedrop.biblioteca.exemplar.Exemplar;
+import com.pedrop.biblioteca.exemplar.ExemplarRepository;
+import com.pedrop.biblioteca.exemplar.StatusExemplar;
+import com.pedrop.biblioteca.usuario.Usuario;
+import com.pedrop.biblioteca.usuario.UsuarioRepository;
+
+@Service
+@Transactional(readOnly = true)
+public class EmprestimoService {
+    private final EmprestimoRepository emprestimoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final ExemplarRepository exemplarRepository;
+    private static final int PRAZO_DIAS = 14;
+    private static final int LIMITE_EMPRESTIMOS = 3;
+
+    EmprestimoService(EmprestimoRepository emprestimoRepository, UsuarioRepository usuarioRepository, ExemplarRepository exemplarRepository){
+        this.emprestimoRepository = emprestimoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.exemplarRepository = exemplarRepository;
+    }
+
+    @Transactional
+    public EmprestimoResponse criar(EmprestimoRequest dados){
+        Usuario usuario = usuarioRepository.findById(dados.usuarioId()).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
+
+        if(!usuario.isAtivo()){
+            throw new RegraDeNegocioException("O usuário não está ativo pra fazer um empréstimo");
+        }
+
+        Exemplar exemplar = exemplarRepository.findById(dados.exemplarId()).orElseThrow(() -> new RecursoNaoEncontradoException("Exemplar não encontrado"));
+
+        if(exemplar.getStatus() != StatusExemplar.DISPONIVEL){
+            throw new RegraDeNegocioException("Não se pode fazer empréstimo com um exemplar sendo usado");
+        }
+
+        if(emprestimoRepository.countByUsuarioIdAndStatus(dados.usuarioId(), StatusEmprestimo.ATIVO) >= LIMITE_EMPRESTIMOS){
+            throw new RegraDeNegocioException("Você não pode fazer outro empréstimo, pois o limite é 3");
+        }
+
+        exemplar.setStatus(StatusExemplar.EMPRESTADO);
+
+        LocalDate hoje = LocalDate.now();
+
+        Emprestimo emprestimo = new Emprestimo();
+        emprestimo.setUsuario(usuario);
+        emprestimo.setExemplar(exemplar);
+        emprestimo.setDataEmprestimo(hoje);
+        emprestimo.setDataPrevistaDevolucao(hoje.plusDays(PRAZO_DIAS));
+
+        Emprestimo salvo = emprestimoRepository.save(emprestimo);
+        return EmprestimoResponse.de(salvo);
+    }
+
+    public EmprestimoResponse buscarPorId(Long id){
+        Emprestimo emprestimo = emprestimoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Empréstimo não encontrado"));
+        return EmprestimoResponse.de(emprestimo);
+    }
+
+    public List<EmprestimoResponse> listar(){
+        return emprestimoRepository.findAll().stream().map(EmprestimoResponse::de).toList();
+    }
+}
