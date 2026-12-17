@@ -1,6 +1,7 @@
 package com.pedrop.biblioteca.emprestimo;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -13,6 +14,7 @@ import com.pedrop.biblioteca.exemplar.ExemplarRepository;
 import com.pedrop.biblioteca.exemplar.StatusExemplar;
 import com.pedrop.biblioteca.usuario.Usuario;
 import com.pedrop.biblioteca.usuario.UsuarioRepository;
+import java.math.BigDecimal;
 
 @Service
 @Transactional(readOnly = true)
@@ -22,6 +24,7 @@ public class EmprestimoService {
     private final ExemplarRepository exemplarRepository;
     private static final int PRAZO_DIAS = 14;
     private static final int LIMITE_EMPRESTIMOS = 3;
+    private static final BigDecimal MULTA_POR_DIA = new BigDecimal("1.00");
 
     EmprestimoService(EmprestimoRepository emprestimoRepository, UsuarioRepository usuarioRepository, ExemplarRepository exemplarRepository){
         this.emprestimoRepository = emprestimoRepository;
@@ -68,5 +71,26 @@ public class EmprestimoService {
 
     public List<EmprestimoResponse> listar(){
         return emprestimoRepository.findAll().stream().map(EmprestimoResponse::de).toList();
+    }
+
+    @Transactional
+    public EmprestimoResponse devolver(Long id){
+        Emprestimo emprestimo = emprestimoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Empréstimo não encontrado"));
+        
+        if(emprestimo.getStatus() == StatusEmprestimo.DEVOLVIDO){
+            throw new RegraDeNegocioException("Empréstimo já devolvido");
+        }
+
+        LocalDate hoje = LocalDate.now();
+        emprestimo.setDataDevolucao(hoje);
+        emprestimo.setStatus(StatusEmprestimo.DEVOLVIDO);
+
+        Long diasAtraso = ChronoUnit.DAYS.between(emprestimo.getDataPrevistaDevolucao(), hoje);
+        if(diasAtraso > 0){
+            BigDecimal multa = MULTA_POR_DIA.multiply(BigDecimal.valueOf(diasAtraso));
+            emprestimo.setMulta(multa);
+        }
+        emprestimo.getExemplar().setStatus(StatusExemplar.DISPONIVEL);
+        return EmprestimoResponse.de(emprestimo);
     }
 }

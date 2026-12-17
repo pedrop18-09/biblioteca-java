@@ -1,5 +1,6 @@
 package com.pedrop.biblioteca.emprestimo;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import com.pedrop.biblioteca.exemplar.Exemplar;
@@ -39,4 +40,6 @@ public class Emprestimo {
 
     @Enumerated(EnumType.STRING)
     private StatusEmprestimo status = StatusEmprestimo.ATIVO;
+
+    private BigDecimal multa = BigDecimal.ZERO;
 }

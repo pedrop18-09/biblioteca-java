@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.pedrop.biblioteca.errors.RecursoNaoEncontradoException;
 import com.pedrop.biblioteca.errors.RegraDeNegocioException;
 import com.pedrop.biblioteca.exemplar.ExemplarRepository;
-import com.pedrop.biblioteca.usuario.Usuario;
 
 @Service
 @Transactional(readOnly = true)

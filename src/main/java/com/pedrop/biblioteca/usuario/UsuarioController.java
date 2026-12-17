@@ -56,5 +56,4 @@ public class UsuarioController {
     public void ativar(@PathVariable Long id){
         service.ativar(id);
     }
-
 }

@@ -1,5 +1,6 @@
 package com.pedrop.biblioteca.emprestimo;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record EmprestimoResponse(
@@ -9,9 +10,10 @@ public record EmprestimoResponse(
     LocalDate dataEmprestimo,
     LocalDate dataPrevistaDevolucao,
     LocalDate dataDevolucao,
-    StatusEmprestimo status
+    StatusEmprestimo status,
+    BigDecimal multa
 ) {
     public static EmprestimoResponse de(Emprestimo emprestimo){
-        return  new EmprestimoResponse(emprestimo.getId(), emprestimo.getUsuario().getId(), emprestimo.getExemplar().getId(), emprestimo.getDataEmprestimo(), emprestimo.getDataPrevistaDevolucao(), emprestimo.getDataDevolucao(), emprestimo.getStatus());
+        return  new EmprestimoResponse(emprestimo.getId(), emprestimo.getUsuario().getId(), emprestimo.getExemplar().getId(), emprestimo.getDataEmprestimo(), emprestimo.getDataPrevistaDevolucao(), emprestimo.getDataDevolucao(), emprestimo.getStatus(), emprestimo.getMulta());
     }
 }
