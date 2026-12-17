@@ -9,4 +9,5 @@ public interface ExemplarRepository extends JpaRepository<Exemplar, Long> {
     boolean existsByCodigoTombo(String codigoTombo);
     List<Exemplar> findByLivroId(Long id);
     boolean existsByLivroId(Long livroId);
+    boolean existsByLivroIdAndStatus(Long livroId, StatusExemplar status);
 }
