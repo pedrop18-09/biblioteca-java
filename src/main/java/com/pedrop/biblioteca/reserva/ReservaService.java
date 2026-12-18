@@ -1,11 +1,15 @@
 package com.pedrop.biblioteca.reserva;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.pedrop.biblioteca.emprestimo.Emprestimo;
+import com.pedrop.biblioteca.emprestimo.EmprestimoResponse;
+import com.pedrop.biblioteca.emprestimo.EmprestimoService;
 import com.pedrop.biblioteca.errors.RecursoNaoEncontradoException;
 import com.pedrop.biblioteca.errors.RegraDeNegocioException;
 import com.pedrop.biblioteca.exemplar.ExemplarRepository;
@@ -22,13 +26,17 @@ public class ReservaService {
     private  final UsuarioRepository usuarioRepository;
     private final LivroRepository livroRepository;
     private final ExemplarRepository exemplarRepository;
+    private final EmprestimoService emprestimoService;
+    private final FilaDeReservas fila;
     private static final List<StatusReserva> RESERVAS_ABERTAS = List.of(StatusReserva.NA_FILA, StatusReserva.PRONTA);
 
-    ReservaService(ReservaRepository reservaRepository,  UsuarioRepository usuarioRepository, LivroRepository livroRepository, ExemplarRepository exemplarRepository){
+    ReservaService(ReservaRepository reservaRepository,  UsuarioRepository usuarioRepository, LivroRepository livroRepository, ExemplarRepository exemplarRepository, EmprestimoService emprestimoService, FilaDeReservas fila){
         this.reservaRepository = reservaRepository;
         this.usuarioRepository = usuarioRepository;
         this.livroRepository = livroRepository;
         this.exemplarRepository = exemplarRepository;
+        this.emprestimoService = emprestimoService;
+        this.fila = fila;
     }
 
     @Transactional
@@ -67,5 +75,54 @@ public class ReservaService {
     public ReservaResponse buscarPorId(Long id){
         Reserva reserva = reservaRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Reserva não encontrada"));
         return ReservaResponse.de(reserva);
+    }
+
+    @Transactional
+    public EmprestimoResponse retirar(Long id){
+        Reserva reserva = reservaRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Reserva não encontrada"));
+
+        if(reserva.getStatus() != StatusReserva.PRONTA){
+            throw new RegraDeNegocioException("Só reservas prontas podem ser retiradas");
+        }
+
+        if(LocalDate.now().isAfter(reserva.getDataLimiteRetirada())){
+            throw new RegraDeNegocioException("Prazo de retirada vencido");
+        }
+
+        Usuario usuario = reserva.getUsuario();
+        if(!usuario.isAtivo()){
+            throw new RegraDeNegocioException("Usuário inativo");
+        }
+
+        Emprestimo emprestimo = emprestimoService.registrarEmprestimo(usuario, reserva.getExemplar());
+        reserva.setStatus(StatusReserva.ATENDIDA);
+        return EmprestimoResponse.de(emprestimo);
+    }
+
+    @Transactional
+    public void cancelar(Long id){
+        Reserva reserva = reservaRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Reserva não encontrada"));
+        
+        if(!RESERVAS_ABERTAS.contains(reserva.getStatus())){
+            throw new RegraDeNegocioException("Esta reserva não pode ser cancelada");
+        }
+
+        boolean estavaPronta = (reserva.getStatus() == StatusReserva.PRONTA);
+        reserva.setStatus(StatusReserva.CANCELADA);
+        if(estavaPronta){
+            fila.liberar(reserva.getExemplar(), LocalDate.now());
+        }
+    }
+
+    @Transactional
+    public int expirarVencidas(){
+        List<Reserva> vencidas = reservaRepository.findByStatusAndDataLimiteRetiradaBefore(StatusReserva.PRONTA, LocalDate.now());
+
+        for (Reserva reserva : vencidas) {
+            reserva.setStatus(StatusReserva.EXPIRADA);
+            fila.liberar(reserva.getExemplar(), LocalDate.now());
+        }
+
+        return vencidas.size();
     }
 }

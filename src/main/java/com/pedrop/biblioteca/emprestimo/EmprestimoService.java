@@ -3,7 +3,6 @@ package com.pedrop.biblioteca.emprestimo;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +12,8 @@ import com.pedrop.biblioteca.errors.RegraDeNegocioException;
 import com.pedrop.biblioteca.exemplar.Exemplar;
 import com.pedrop.biblioteca.exemplar.ExemplarRepository;
 import com.pedrop.biblioteca.exemplar.StatusExemplar;
-import com.pedrop.biblioteca.reserva.Reserva;
+import com.pedrop.biblioteca.reserva.FilaDeReservas;
 import com.pedrop.biblioteca.reserva.ReservaRepository;
-import com.pedrop.biblioteca.reserva.StatusReserva;
 import com.pedrop.biblioteca.usuario.Usuario;
 import com.pedrop.biblioteca.usuario.UsuarioRepository;
 import java.math.BigDecimal;
@@ -26,17 +24,35 @@ public class EmprestimoService {
     private final EmprestimoRepository emprestimoRepository;
     private final UsuarioRepository usuarioRepository;
     private final ExemplarRepository exemplarRepository;
-    private final ReservaRepository reservaRepository;
+    private final FilaDeReservas fila;
     private static final int PRAZO_DIAS = 14;
     private static final int LIMITE_EMPRESTIMOS = 3;
     private static final BigDecimal MULTA_POR_DIA = new BigDecimal("1.00");
-    private static final int PRAZO_RETIRADA_DIAS = 3;
 
-    EmprestimoService(EmprestimoRepository emprestimoRepository, UsuarioRepository usuarioRepository, ExemplarRepository exemplarRepository, ReservaRepository reservaRepository){
+    EmprestimoService(EmprestimoRepository emprestimoRepository, UsuarioRepository usuarioRepository, ExemplarRepository exemplarRepository, FilaDeReservas fila){
         this.emprestimoRepository = emprestimoRepository;
         this.usuarioRepository = usuarioRepository;
         this.exemplarRepository = exemplarRepository;
-        this.reservaRepository = reservaRepository;
+        this.fila = fila;
+    }
+    
+    @Transactional
+    public Emprestimo registrarEmprestimo(Usuario usuario, Exemplar exemplar){
+        if(emprestimoRepository.countByUsuarioIdAndStatusNot(usuario.getId(), StatusEmprestimo.DEVOLVIDO) >= LIMITE_EMPRESTIMOS){
+            throw new RegraDeNegocioException("Você não pode fazer outro empréstimo, pois o limite é 3");
+        }
+
+        exemplar.setStatus(StatusExemplar.EMPRESTADO);
+
+        LocalDate hoje = LocalDate.now();
+
+        Emprestimo emprestimo = new Emprestimo();
+        emprestimo.setUsuario(usuario);
+        emprestimo.setExemplar(exemplar);
+        emprestimo.setDataEmprestimo(hoje);
+        emprestimo.setDataPrevistaDevolucao(hoje.plusDays(PRAZO_DIAS));
+        
+        return emprestimoRepository.save(emprestimo);
     }
 
     @Transactional
@@ -53,21 +69,7 @@ public class EmprestimoService {
             throw new RegraDeNegocioException("Não se pode fazer empréstimo com um exemplar sendo usado");
         }
 
-        if(emprestimoRepository.countByUsuarioIdAndStatusNot(dados.usuarioId(), StatusEmprestimo.DEVOLVIDO) >= LIMITE_EMPRESTIMOS){
-            throw new RegraDeNegocioException("Você não pode fazer outro empréstimo, pois o limite é 3");
-        }
-
-        exemplar.setStatus(StatusExemplar.EMPRESTADO);
-
-        LocalDate hoje = LocalDate.now();
-
-        Emprestimo emprestimo = new Emprestimo();
-        emprestimo.setUsuario(usuario);
-        emprestimo.setExemplar(exemplar);
-        emprestimo.setDataEmprestimo(hoje);
-        emprestimo.setDataPrevistaDevolucao(hoje.plusDays(PRAZO_DIAS));
-
-        Emprestimo salvo = emprestimoRepository.save(emprestimo);
+        Emprestimo salvo = registrarEmprestimo(usuario, exemplar);
         return EmprestimoResponse.de(salvo);
     }
 
@@ -98,21 +100,8 @@ public class EmprestimoService {
             BigDecimal multa = MULTA_POR_DIA.multiply(BigDecimal.valueOf(diasAtraso));
             emprestimo.setMulta(multa);
         }
-
-        Exemplar exemplar = emprestimo.getExemplar();
-        Optional<Reserva> proxima = reservaRepository
-                .findFirstByLivroIdAndStatusOrderByDataReservaAsc(exemplar.getLivro().getId(), StatusReserva.NA_FILA);
-
-        if(proxima.isPresent()){
-            Reserva reserva = proxima.get();
-            reserva.setStatus(StatusReserva.PRONTA);
-            reserva.setExemplar(exemplar);
-            reserva.setDataLimiteRetirada(hoje.plusDays(PRAZO_RETIRADA_DIAS));
-            exemplar.setStatus(StatusExemplar.RESERVADO);
-        } else {
-            exemplar.setStatus(StatusExemplar.DISPONIVEL);
-        }
-
+        
+        fila.liberar(emprestimo.getExemplar(), hoje);
         return EmprestimoResponse.de(emprestimo);
     }
 

@@ -4,12 +4,15 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.pedrop.biblioteca.emprestimo.EmprestimoResponse;
 
 import jakarta.validation.Valid;
 
@@ -36,5 +39,17 @@ public class ReservaController {
     @GetMapping
     public List<ReservaResponse> listar(){
         return service.listar();
+    }
+
+    @PostMapping("/{id}/retirada")
+    @ResponseStatus(HttpStatus.CREATED)
+    public EmprestimoResponse retirar(@PathVariable Long id){
+        return service.retirar(id);
+    }
+
+    @PatchMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelar(@PathVariable Long id){
+        service.cancelar(id);
     }
 }
