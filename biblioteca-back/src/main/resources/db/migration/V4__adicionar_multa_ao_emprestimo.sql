@@ -1,0 +1,1 @@
+alter table emprestimo add column multa numeric(10, 2) not null default 0;

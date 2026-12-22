@@ -1,0 +1,1 @@
+alter table usuario add column senha_hash varchar (100);
